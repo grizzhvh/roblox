@@ -7,12 +7,12 @@
 
 #include "directx/directx.h"
 #include "gui/gui.h"
-#include "driver/driver_io.h"
-#include "config/config.h"
+#include "../inc/driver/driver_io.h"
+#include "../inc/config/config.h"
 #include <filesystem>
-#include "features/esp.h"
-#include "features/aimbot.h"
-#include "features/misc.h"
+#include "cheat/esp/esp.h"
+#include "cheat/aimbot/aimbot.h"
+#include "cheat/misc/misc.h"
 
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {

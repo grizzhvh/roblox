@@ -156,10 +156,10 @@
     <ClCompile Include="src\directx\directx.cpp" />
     <ClCompile Include="src\gui\menu\menu.cpp" />
     <ClCompile Include="inc\roblox\sdk.cpp" />
-    <ClCompile Include="src\config\config.cpp" />
-    <ClCompile Include="src\features\aimbot.cpp" />
-    <ClCompile Include="src\features\esp.cpp" />
-    <ClCompile Include="src\features\misc.cpp" />
+    <ClCompile Include="inc\config\config.cpp" />
+    <ClCompile Include="src\cheat\aimbot\aimbot.cpp" />
+    <ClCompile Include="src\cheat\esp\esp.cpp" />
+    <ClCompile Include="src\cheat\misc\misc.cpp" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -174,11 +174,12 @@
     <ClInclude Include="inc\link.h" />
     <ClInclude Include="inc\memory.h" />
     <ClInclude Include="inc\roblox\sdk.h" />
-    <ClInclude Include="src\config\config.h" />
-    <ClInclude Include="src\features\aimbot.h" />
-    <ClInclude Include="src\features\esp.h" />
+    <ClInclude Include="inc\config\config.h" />
+    <ClInclude Include="src\cheat\aimbot\aimbot.h" />
+    <ClInclude Include="src\cheat\esp\esp.h" />
+    <ClInclude Include="src\cheat\misc\misc.h" />
     <ClInclude Include="inc\typedefs.h" />
-    <ClInclude Include="src\driver\driver_io.h" />
+    <ClInclude Include="inc\driver\driver_io.h" />
     <ClInclude Include="src\gui\gui.h" />
     <ClInclude Include="src\directx\directx.h" />
     <ClInclude Include="src\gui\menu\menu.h" />

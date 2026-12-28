@@ -1,5 +1,5 @@
 #include "config.h"
-#include "../../inc/link.h"
+#include "../link.h"
 
 #include <nlohmann/json.hpp>
 #include <fstream>

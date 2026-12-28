@@ -3,7 +3,7 @@
 #include "../typedefs.h"
 #include "../memory.h"
 #include "../console/console.h"
-#include "../../src/driver/driver_io.h"
+#include "../driver/driver_io.h"
 
 #include <string>
 #include <vector>
