@@ -21,9 +21,17 @@ typedef struct _DRIVER_REQUEST {
     UCHAR     Buffer[512];
 } DRIVER_REQUEST, *PDRIVER_REQUEST;
 
-static ULONG_PTR g_DriverBase;
-static ULONG     g_DriverSize;
-static WCHAR     g_Name[32];
+static WCHAR g_Name[16];
+
+static void DeriveName(void) {
+    static const WCHAR chars[] = L"abcdefghijklmnopqrstuvwxyz0123456789";
+    ULONGLONG k = AUTH_KEY;
+    for (int i = 0; i < 14; i++) {
+        k = k * 6364136223846793005ULL + 1442695040888963407ULL;
+        g_Name[i] = chars[(k >> 32) % 36];
+    }
+    g_Name[14] = L'\0';
+}
 
 static void BuildPath(WCHAR* dst, const WCHAR* prefix, const WCHAR* name) {
     SIZE_T plen = wcslen(prefix);
@@ -32,107 +40,97 @@ static void BuildPath(WCHAR* dst, const WCHAR* prefix, const WCHAR* name) {
     RtlCopyMemory(dst + plen, name, (nlen + 1) * sizeof(WCHAR));
 }
 
-static void GenerateName(void) {
-    LARGE_INTEGER t;
-    KeQuerySystemTime(&t);
-    ULONG seed = (ULONG)(t.QuadPart ^ __rdtsc());
-    if (!seed) seed = 0xABCDEF01;
-
-    static const WCHAR chars[] = L"abcdefghijklmnopqrstuvwxyz0123456789";
-    for (int i = 0; i < 14; i++) {
-        seed = seed * 1664525u + 1013904223u;
-        g_Name[i] = chars[(seed >> 16) % 36];
-    }
-    g_Name[14] = L'\0';
+static ULONGLONG ReadPhysAddr(ULONGLONG pa) {
+    MM_COPY_ADDRESS addr;
+    addr.PhysicalAddress.QuadPart = (LONGLONG)pa;
+    ULONGLONG val = 0;
+    SIZE_T bytes = 0;
+    if (!NT_SUCCESS(MmCopyMemory(&val, addr, sizeof(val), MM_COPY_MEMORY_PHYSICAL, &bytes)))
+        return 0;
+    return val;
 }
 
-static BOOLEAN IsDriverRange(ULONGLONG Address, ULONG Size) {
-    return (Address < g_DriverBase + g_DriverSize) && (Address + Size > g_DriverBase);
+static ULONGLONG TranslateVirtual(ULONGLONG cr3, ULONGLONG va) {
+    cr3 &= ~0xFULL;
+
+    ULONGLONG pml4e = ReadPhysAddr(cr3 + ((va >> 39) & 0x1FF) * 8);
+    if (!(pml4e & 1)) return 0;
+
+    ULONGLONG pdpte = ReadPhysAddr((pml4e & 0xFFFFFFFFFF000) + ((va >> 30) & 0x1FF) * 8);
+    if (!(pdpte & 1)) return 0;
+    if (pdpte & 0x80)
+        return (pdpte & 0xFFFFFC0000000) + (va & 0x3FFFFFFF);
+
+    ULONGLONG pde = ReadPhysAddr((pdpte & 0xFFFFFFFFFF000) + ((va >> 21) & 0x1FF) * 8);
+    if (!(pde & 1)) return 0;
+    if (pde & 0x80)
+        return (pde & 0xFFFFFFFE00000) + (va & 0x1FFFFF);
+
+    ULONGLONG pte = ReadPhysAddr((pde & 0xFFFFFFFFFF000) + ((va >> 12) & 0x1FF) * 8);
+    if (!(pte & 1)) return 0;
+
+    return (pte & 0xFFFFFFFFFF000) + (va & 0xFFF);
 }
 
-static NTSTATUS ReadMemoryMdl(PEPROCESS Process, PVOID Target, PVOID Buffer, SIZE_T Size) {
+static ULONGLONG GetProcessCr3(PEPROCESS Process) {
     KAPC_STATE apc;
     KeStackAttachProcess(Process, &apc);
-
-    PMDL mdl = IoAllocateMdl(Target, (ULONG)Size, FALSE, FALSE, NULL);
-    if (!mdl) {
-        KeUnstackDetachProcess(&apc);
-        return STATUS_INSUFFICIENT_RESOURCES;
-    }
-
-    __try {
-        MmProbeAndLockPages(mdl, UserMode, IoReadAccess);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        IoFreeMdl(mdl);
-        KeUnstackDetachProcess(&apc);
-        return STATUS_ACCESS_VIOLATION;
-    }
-
+    ULONGLONG cr3 = __readcr3();
     KeUnstackDetachProcess(&apc);
+    return cr3;
+}
 
-    PVOID mapped = MmMapLockedPagesSpecifyCache(
-        mdl, KernelMode, MmNonCached, NULL, FALSE, NormalPagePriority);
-    if (!mapped) {
-        MmUnlockPages(mdl);
-        IoFreeMdl(mdl);
-        return STATUS_NONE_MAPPED;
+static NTSTATUS ReadPhysicalBuffer(ULONGLONG cr3, ULONGLONG va, PVOID buffer, SIZE_T size) {
+    SIZE_T done = 0;
+    while (done < size) {
+        ULONGLONG phys = TranslateVirtual(cr3, va + done);
+        if (!phys) return STATUS_ACCESS_VIOLATION;
+
+        SIZE_T page_left = PAGE_SIZE - ((va + done) & 0xFFF);
+        SIZE_T chunk = (size - done < page_left) ? (size - done) : page_left;
+
+        PHYSICAL_ADDRESS pa;
+        pa.QuadPart = (LONGLONG)phys;
+        PVOID mapped = MmMapIoSpace(pa, chunk, MmNonCached);
+        if (!mapped) return STATUS_INSUFFICIENT_RESOURCES;
+
+        __try {
+            RtlCopyMemory((PUCHAR)buffer + done, mapped, chunk);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            MmUnmapIoSpace(mapped, chunk);
+            return STATUS_ACCESS_VIOLATION;
+        }
+
+        MmUnmapIoSpace(mapped, chunk);
+        done += chunk;
     }
-
-    __try {
-        RtlCopyMemory(Buffer, mapped, Size);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        MmUnmapLockedPages(mapped, mdl);
-        MmUnlockPages(mdl);
-        IoFreeMdl(mdl);
-        return STATUS_ACCESS_VIOLATION;
-    }
-
-    MmUnmapLockedPages(mapped, mdl);
-    MmUnlockPages(mdl);
-    IoFreeMdl(mdl);
     return STATUS_SUCCESS;
 }
 
-static NTSTATUS WriteMemoryMdl(PEPROCESS Process, PVOID Target, PVOID Buffer, SIZE_T Size) {
-    KAPC_STATE apc;
-    KeStackAttachProcess(Process, &apc);
+static NTSTATUS WritePhysicalBuffer(ULONGLONG cr3, ULONGLONG va, PVOID buffer, SIZE_T size) {
+    SIZE_T done = 0;
+    while (done < size) {
+        ULONGLONG phys = TranslateVirtual(cr3, va + done);
+        if (!phys) return STATUS_ACCESS_VIOLATION;
 
-    PMDL mdl = IoAllocateMdl(Target, (ULONG)Size, FALSE, FALSE, NULL);
-    if (!mdl) {
-        KeUnstackDetachProcess(&apc);
-        return STATUS_INSUFFICIENT_RESOURCES;
+        SIZE_T page_left = PAGE_SIZE - ((va + done) & 0xFFF);
+        SIZE_T chunk = (size - done < page_left) ? (size - done) : page_left;
+
+        PHYSICAL_ADDRESS pa;
+        pa.QuadPart = (LONGLONG)phys;
+        PVOID mapped = MmMapIoSpace(pa, chunk, MmNonCached);
+        if (!mapped) return STATUS_INSUFFICIENT_RESOURCES;
+
+        __try {
+            RtlCopyMemory(mapped, (PUCHAR)buffer + done, chunk);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            MmUnmapIoSpace(mapped, chunk);
+            return STATUS_ACCESS_VIOLATION;
+        }
+
+        MmUnmapIoSpace(mapped, chunk);
+        done += chunk;
     }
-
-    __try {
-        MmProbeAndLockPages(mdl, UserMode, IoWriteAccess);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        IoFreeMdl(mdl);
-        KeUnstackDetachProcess(&apc);
-        return STATUS_ACCESS_VIOLATION;
-    }
-
-    KeUnstackDetachProcess(&apc);
-
-    PVOID mapped = MmMapLockedPagesSpecifyCache(
-        mdl, KernelMode, MmNonCached, NULL, FALSE, NormalPagePriority);
-    if (!mapped) {
-        MmUnlockPages(mdl);
-        IoFreeMdl(mdl);
-        return STATUS_NONE_MAPPED;
-    }
-
-    __try {
-        RtlCopyMemory(mapped, Buffer, Size);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        MmUnmapLockedPages(mapped, mdl);
-        MmUnlockPages(mdl);
-        IoFreeMdl(mdl);
-        return STATUS_ACCESS_VIOLATION;
-    }
-
-    MmUnmapLockedPages(mapped, mdl);
-    MmUnlockPages(mdl);
-    IoFreeMdl(mdl);
     return STATUS_SUCCESS;
 }
 
@@ -161,7 +159,6 @@ static NTSTATUS DispatchIoctl(PDEVICE_OBJECT DeviceObject, PIRP Irp) {
 
     if (stack->Parameters.DeviceIoControl.IoControlCode != IOCTL_DISPATCH)
         goto done;
-
     if (stack->Parameters.DeviceIoControl.InputBufferLength < sizeof(DRIVER_REQUEST))
         goto done;
 
@@ -184,11 +181,7 @@ static NTSTATUS DispatchIoctl(PDEVICE_OBJECT DeviceObject, PIRP Irp) {
 
     if (req->Size == 0 || req->Size > sizeof(req->Buffer))
         goto done;
-
     if (req->Address < 0x10000 || req->Address >= 0x7FFFFFFFFFFF)
-        goto done;
-
-    if (IsDriverRange(req->Address, req->Size))
         goto done;
 
     PEPROCESS process = NULL;
@@ -203,12 +196,18 @@ static NTSTATUS DispatchIoctl(PDEVICE_OBJECT DeviceObject, PIRP Irp) {
         goto done;
     }
 
-    if (req->Operation == OP_READ)
-        status = ReadMemoryMdl(process, (PVOID)req->Address, req->Buffer, req->Size);
-    else if (req->Operation == OP_WRITE)
-        status = WriteMemoryMdl(process, (PVOID)req->Address, req->Buffer, req->Size);
-
+    ULONGLONG cr3 = GetProcessCr3(process);
     ObDereferenceObject(process);
+
+    if (!cr3) {
+        status = STATUS_UNSUCCESSFUL;
+        goto done;
+    }
+
+    if (req->Operation == OP_READ)
+        status = ReadPhysicalBuffer(cr3, req->Address, req->Buffer, req->Size);
+    else if (req->Operation == OP_WRITE)
+        status = WritePhysicalBuffer(cr3, req->Address, req->Buffer, req->Size);
 
 done:
     Irp->IoStatus.Status = status;
@@ -218,11 +217,6 @@ done:
 }
 
 static VOID DriverUnload(PDRIVER_OBJECT DriverObject) {
-    WCHAR buf[64];
-    UNICODE_STRING symlink;
-    BuildPath(buf, L"\\DosDevices\\", g_Name);
-    RtlInitUnicodeString(&symlink, buf);
-    IoDeleteSymbolicLink(&symlink);
     if (DriverObject->DeviceObject)
         IoDeleteDevice(DriverObject->DeviceObject);
 }
@@ -230,16 +224,11 @@ static VOID DriverUnload(PDRIVER_OBJECT DriverObject) {
 static NTSTATUS DriverInitialize(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath) {
     UNREFERENCED_PARAMETER(RegistryPath);
 
-    g_DriverBase = (ULONG_PTR)DriverObject->DriverStart;
-    g_DriverSize = DriverObject->DriverSize;
-
-    WCHAR deviceBuf[64], symBuf[64];
+    WCHAR deviceBuf[64];
     BuildPath(deviceBuf, L"\\Device\\", g_Name);
-    BuildPath(symBuf, L"\\DosDevices\\", g_Name);
 
-    UNICODE_STRING deviceName, symlink;
+    UNICODE_STRING deviceName;
     RtlInitUnicodeString(&deviceName, deviceBuf);
-    RtlInitUnicodeString(&symlink, symBuf);
 
     PDEVICE_OBJECT device = NULL;
     NTSTATUS status = IoCreateDevice(DriverObject, 0, &deviceName,
@@ -248,12 +237,6 @@ static NTSTATUS DriverInitialize(PDRIVER_OBJECT DriverObject, PUNICODE_STRING Re
 
     device->Flags |= DO_BUFFERED_IO;
     device->Flags &= ~DO_DEVICE_INITIALIZING;
-
-    status = IoCreateSymbolicLink(&symlink, &deviceName);
-    if (!NT_SUCCESS(status)) {
-        IoDeleteDevice(device);
-        return status;
-    }
 
     DriverObject->MajorFunction[IRP_MJ_CREATE]         = DispatchCreate;
     DriverObject->MajorFunction[IRP_MJ_CLOSE]          = DispatchClose;
@@ -267,7 +250,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath) 
     UNREFERENCED_PARAMETER(DriverObject);
     UNREFERENCED_PARAMETER(RegistryPath);
 
-    GenerateName();
+    DeriveName();
 
     WCHAR driverBuf[64];
     BuildPath(driverBuf, L"\\Driver\\", g_Name);

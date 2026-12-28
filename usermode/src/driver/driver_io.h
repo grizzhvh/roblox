@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <winioctl.h>
+#include <winternl.h>
 
 #include <string>
 #include <cwchar>
@@ -28,6 +29,12 @@ struct DRIVER_REQUEST {
 
 namespace driver {
 
+    using NtCreateFile_t = NTSTATUS(NTAPI*)(
+        PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, PIO_STATUS_BLOCK,
+        PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
+
+    using RtlInitUnicodeString_t = VOID(NTAPI*)(PUNICODE_STRING, PCWSTR);
+
     class handle {
     private:
         HANDLE dev{};
@@ -37,48 +44,53 @@ namespace driver {
             return DeviceIoControl(dev, IOCTL_DISPATCH, &req, sizeof(req), &req, sizeof(req), &ret, nullptr);
         }
 
+        static void derive_name(WCHAR* out) {
+            static const WCHAR chars[] = L"abcdefghijklmnopqrstuvwxyz0123456789";
+            u64 k = AUTH_KEY;
+            for (int i = 0; i < 14; i++) {
+                k = k * 6364136223846793005ULL + 1442695040888963407ULL;
+                out[i] = chars[(k >> 32) % 36];
+            }
+            out[14] = L'\0';
+        }
+
     public:
         bool open() {
             if (dev && dev != INVALID_HANDLE_VALUE) return true;
 
-            WCHAR buf[65536];
-            DWORD len = QueryDosDeviceW(nullptr, buf, ARRAYSIZE(buf));
-            if (!len) return false;
+            HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+            auto nt = (NtCreateFile_t)GetProcAddress(ntdll, "NtCreateFile");
+            auto rtl_init = (RtlInitUnicodeString_t)GetProcAddress(ntdll, "RtlInitUnicodeString");
+            if (!nt || !rtl_init) return false;
 
-            for (WCHAR* p = buf; *p; p += wcslen(p) + 1) {
-                SIZE_T n = wcslen(p);
-                if (n < 8 || n > 20)
-                    continue;
+            WCHAR name[16];
+            derive_name(name);
 
-                bool alpha_num = true;
-                for (SIZE_T i = 0; i < n; i++) {
-                    WCHAR c = p[i];
-                    if (!((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9'))) {
-                        alpha_num = false;
-                        break;
-                    }
-                }
-                if (!alpha_num) continue;
+            WCHAR path[64] = L"\\Device\\";
+            wcscat_s(path, name);
 
-                std::wstring path = L"\\\\.\\" + std::wstring(p);
-                HANDLE h = CreateFileW(
-                    path.c_str(),
-                    GENERIC_READ | GENERIC_WRITE,
-                    0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr
-                );
+            UNICODE_STRING device_name;
+            rtl_init(&device_name, path);
 
-                if (h == INVALID_HANDLE_VALUE) continue;
+            OBJECT_ATTRIBUTES obj_attr;
+            InitializeObjectAttributes(&obj_attr, &device_name, OBJ_CASE_INSENSITIVE, NULL, NULL);
 
-                dev = h;
-                DRIVER_REQUEST req{};
-                req.operation = OP_AUTH;
-                req.key = AUTH_KEY;
-                if (send(req)) return true;
+            IO_STATUS_BLOCK io_status{};
+            HANDLE h = nullptr;
+            NTSTATUS status = nt(&h, GENERIC_READ | GENERIC_WRITE, &obj_attr, &io_status,
+                nullptr, 0, 0, FILE_OPEN, 0, nullptr, 0);
 
-                CloseHandle(h);
-                dev = nullptr;
-            }
+            if (status != 0 || !h) return false;
 
+            dev = h;
+
+            DRIVER_REQUEST req{};
+            req.operation = OP_AUTH;
+            req.key = AUTH_KEY;
+            if (send(req)) return true;
+
+            CloseHandle(h);
+            dev = nullptr;
             return false;
         }
 
