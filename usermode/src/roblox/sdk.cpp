@@ -200,16 +200,7 @@ bool c_roblox::init(u32 process_id, u64 roblox_base) {
     display_name = read_roblox_string(local_player + c_offsets::Player_DisplayName);
     read(local_player + c_offsets::Player_UserId, user_id);
 
-    g_console->print(icon_type::CON_OK, "LocalPlayer: %s (id: %lld)", display_name.c_str(), user_id);
-
-    u64 character = get_character();
-    if (character) {
-        u64 hum = find_child(character, "Humanoid");
-        if (hum) {
-            g_console->print(icon_type::CON_OK, "  Health: %.1f/%.1f  WalkSpeed: %.1f",
-                get_health(), get_max_health(), get_walkspeed());
-        }
-    }
+    g_console->print(icon_type::CON_OK, "LocalPlayer: 0x%llx", local_player);
 
     workspace = find_child(datamodel, "Workspace");
     if (workspace)
