@@ -8,14 +8,22 @@
 
 #include "../../inc/typedefs.h"
 
-#define IOCTL_READ_MEMORY  CTL_CODE(FILE_DEVICE_UNKNOWN, 0x800, METHOD_BUFFERED, FILE_ANY_ACCESS)
-#define IOCTL_WRITE_MEMORY CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_DISPATCH CTL_CODE(FILE_DEVICE_UNKNOWN, 0x9A3, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define AUTH_KEY       0x7A3F9C2E1D8B4A56ULL
 
-struct MEM_REQUEST {
+enum {
+    OP_AUTH  = 0x1,
+    OP_READ  = 0x2,
+    OP_WRITE = 0x3,
+};
+
+struct DRIVER_REQUEST {
+    u32  operation;
     u32  process_id;
     u64  address;
     u32  size;
-    u8   buffer[128];
+    u64  key;
+    u8   buffer[512];
 };
 
 namespace driver {
@@ -23,6 +31,11 @@ namespace driver {
     class handle {
     private:
         HANDLE dev{};
+
+        bool send(DRIVER_REQUEST& req) {
+            DWORD ret = 0;
+            return DeviceIoControl(dev, IOCTL_DISPATCH, &req, sizeof(req), &req, sizeof(req), &ret, nullptr);
+        }
 
     public:
         bool open() {
@@ -34,8 +47,18 @@ namespace driver {
 
             for (WCHAR* p = buf; *p; p += wcslen(p) + 1) {
                 SIZE_T n = wcslen(p);
-                if (n < 4 || _wcsicmp(p + n - 4, L".sys") != 0)
+                if (n < 8 || n > 20)
                     continue;
+
+                bool alpha_num = true;
+                for (SIZE_T i = 0; i < n; i++) {
+                    WCHAR c = p[i];
+                    if (!((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9'))) {
+                        alpha_num = false;
+                        break;
+                    }
+                }
+                if (!alpha_num) continue;
 
                 std::wstring path = L"\\\\.\\" + std::wstring(p);
                 HANDLE h = CreateFileW(
@@ -44,10 +67,16 @@ namespace driver {
                     0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr
                 );
 
-                if (h != INVALID_HANDLE_VALUE) {
-                    dev = h;
-                    return true;
-                }
+                if (h == INVALID_HANDLE_VALUE) continue;
+
+                dev = h;
+                DRIVER_REQUEST req{};
+                req.operation = OP_AUTH;
+                req.key = AUTH_KEY;
+                if (send(req)) return true;
+
+                CloseHandle(h);
+                dev = nullptr;
             }
 
             return false;
@@ -61,32 +90,30 @@ namespace driver {
         ~handle() { close(); }
 
         bool read(u32 pid, u64 addr, void* dst, u32 size) {
-            if (!dev || !dst || size == 0 || size > sizeof(MEM_REQUEST::buffer)) return false;
+            if (!dev || !dst || size == 0 || size > sizeof(DRIVER_REQUEST::buffer)) return false;
 
-            MEM_REQUEST req{};
+            DRIVER_REQUEST req{};
+            req.operation = OP_READ;
             req.process_id = pid;
             req.address = addr;
             req.size = size;
 
-            DWORD ret = 0;
-            if (!DeviceIoControl(dev, IOCTL_READ_MEMORY, &req, sizeof(req), &req, sizeof(req), &ret, nullptr))
-                return false;
-
+            if (!send(req)) return false;
             memcpy(dst, req.buffer, size);
             return true;
         }
 
         bool write(u32 pid, u64 addr, const void* src, u32 size) {
-            if (!dev || !src || size == 0 || size > sizeof(MEM_REQUEST::buffer)) return false;
+            if (!dev || !src || size == 0 || size > sizeof(DRIVER_REQUEST::buffer)) return false;
 
-            MEM_REQUEST req{};
+            DRIVER_REQUEST req{};
+            req.operation = OP_WRITE;
             req.process_id = pid;
             req.address = addr;
             req.size = size;
             memcpy(req.buffer, src, size);
 
-            DWORD ret = 0;
-            return DeviceIoControl(dev, IOCTL_WRITE_MEMORY, &req, sizeof(req), &req, sizeof(req), &ret, nullptr);
+            return send(req);
         }
 
         template <typename T>

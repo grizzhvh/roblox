@@ -24,7 +24,7 @@ std::string c_roblox::read_roblox_string(u64 str_ptr) {
     u64 remaining = len;
     u64 offset = 0;
     while (remaining > 0) {
-        u32 chunk = (remaining > 120) ? 120 : (u32)remaining;
+        u32 chunk = (remaining > 500) ? 500 : (u32)remaining;
         if (!driver::g_driver->read(pid, buf_addr + offset, result.data() + offset, chunk))
             return "";
         offset += chunk;
