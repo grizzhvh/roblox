@@ -62,7 +62,7 @@ bool config::save(const std::string& name) {
     j["aimbot"]["smooth"]           = c.aimbot.smooth;
     j["aimbot"]["draw_fov"]         = c.aimbot.draw_fov;
     j["aimbot"]["team_check"]       = c.aimbot.team_check;
-    j["aimbot"]["preserve_target"]  = c.aimbot.preserve_target;
+
     j["aimbot"]["key"]              = serialize_keybind(c.aimbot.key);
 
     j["movement"]["walkspeed_enabled"]  = c.movement.walkspeed_enabled;
@@ -131,7 +131,7 @@ bool config::load(const std::string& name) {
     get("aimbot", "smooth",          c.aimbot.smooth);
     get("aimbot", "draw_fov",        c.aimbot.draw_fov);
     get("aimbot", "team_check",      c.aimbot.team_check);
-    get("aimbot", "preserve_target", c.aimbot.preserve_target);
+
     get_kb("aimbot", "key",          c.aimbot.key);
 
     get("movement", "walkspeed_enabled",  c.movement.walkspeed_enabled);
