@@ -159,6 +159,7 @@
     <ClCompile Include="src\config\config.cpp" />
     <ClCompile Include="src\features\aimbot.cpp" />
     <ClCompile Include="src\features\esp.cpp" />
+    <ClCompile Include="src\features\misc.cpp" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>
   <ItemGroup>

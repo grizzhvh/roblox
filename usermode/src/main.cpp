@@ -12,6 +12,7 @@
 #include <filesystem>
 #include "features/esp.h"
 #include "features/aimbot.h"
+#include "features/misc.h"
 
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
@@ -95,7 +96,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             f::esp.render();
             f::aimbot.render();
             f::aimbot.run();
-            g_roblox->apply_movement_settings();
+            f::misc.run();
         }
         if (ctx->menu_open)
             gui::menu->render();

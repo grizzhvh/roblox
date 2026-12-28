@@ -18,8 +18,6 @@ public:
     u64  workspace = 0;
     u64  players = 0;
     u64  local_player = 0;
-    u64  humanoid = 0;
-
     std::string display_name;
     i64  user_id = 0;
 
@@ -57,10 +55,4 @@ public:
     bool world_to_screen(const vec3& world, vec2& screen);
     std::string get_server_ip();
 
-    void apply_movement_settings();
-
-private:
-    bool walkspeed_was_active  = false;
-    bool jumppower_was_active  = false;
-    bool gravity_was_active    = false;
 };
