@@ -1,0 +1,15 @@
+*.exe
+*.pdb
+*.obj
+*.sys
+*.cat
+*.cer
+*.iobj
+*.ipdb
+*.recipe
+*.lastbuildstate
+*.tlog/
+intermediate/
+output/
+usermode/output/
+.vs/
