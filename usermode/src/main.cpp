@@ -8,6 +8,8 @@
 #include "directx/directx.h"
 #include "gui/gui.h"
 #include "driver/driver_io.h"
+#include "config/config.h"
+#include <filesystem>
 #include "features/esp.h"
 #include "features/aimbot.h"
 
@@ -65,6 +67,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         g_console->print(icon_type::CON_ERROR, "directx::create failed");
         pause();
         return 1;
+    }
+
+    if (std::filesystem::exists(config::get_dir() + "\\default.json")) {
+        config::load("default");
+        g_console->print(icon_type::CON_OK, "loaded default config");
     }
 
     g_console->print(icon_type::CON_OK, "initialized.");

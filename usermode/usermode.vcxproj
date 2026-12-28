@@ -156,6 +156,7 @@
     <ClCompile Include="src\directx\directx.cpp" />
     <ClCompile Include="src\gui\menu\menu.cpp" />
     <ClCompile Include="src\roblox\sdk.cpp" />
+    <ClCompile Include="src\config\config.cpp" />
     <ClCompile Include="src\features\aimbot.cpp" />
     <ClCompile Include="src\features\esp.cpp" />
     <ClCompile Include="src\main.cpp" />
@@ -172,6 +173,7 @@
     <ClInclude Include="inc\link.h" />
     <ClInclude Include="inc\memory.h" />
     <ClInclude Include="inc\roblox\sdk.h" />
+    <ClInclude Include="src\config\config.h" />
     <ClInclude Include="src\features\aimbot.h" />
     <ClInclude Include="src\features\esp.h" />
     <ClInclude Include="inc\typedefs.h" />

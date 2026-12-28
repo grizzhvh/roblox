@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "../../config/config.h"
 
 static void keybind_button(const char* label, keybind& kb) {
     static int wait_frames = 0;
@@ -111,6 +112,53 @@ void c_menu::render()
 
             ImGui::Text("exit");
             keybind_button("exit_key", g_vars->keybinds.exit);
+
+            ImGui::Separator();
+            ImGui::Text("config");
+
+            static char config_name[64] = "";
+            static int selected = -1;
+            static std::vector<std::string> configs;
+            static bool needs_refresh = true;
+
+            if (needs_refresh) {
+                configs = config::list();
+                needs_refresh = false;
+            }
+
+            ImGui::SetNextItemWidth(200.f);
+            if (ImGui::BeginListBox("##configs", ImVec2(200, 80))) {
+                for (int i = 0; i < (int)configs.size(); i++) {
+                    bool is_selected = (selected == i);
+                    if (ImGui::Selectable(configs[i].c_str(), is_selected)) {
+                        selected = i;
+                        strcpy_s(config_name, configs[i].c_str());
+                    }
+                }
+                ImGui::EndListBox();
+            }
+
+            ImGui::SetNextItemWidth(200.f);
+            ImGui::InputText("##name", config_name, sizeof(config_name));
+
+            ImGui::SameLine();
+            if (ImGui::SmallButton("save")) {
+                if (config_name[0] && config::save(config_name))
+                    needs_refresh = true;
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("load")) {
+                if (config_name[0])
+                    config::load(config_name);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("delete")) {
+                if (config_name[0] && config::remove(config_name)) {
+                    config_name[0] = '\0';
+                    selected = -1;
+                    needs_refresh = true;
+                }
+            }
 
             ImGui::EndTabItem();
         }
