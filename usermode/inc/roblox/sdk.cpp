@@ -64,6 +64,7 @@ std::vector<u64> c_roblox::get_children(u64 inst) {
 }
 
 u64 c_roblox::find_child(u64 inst, const std::string& name) {
+    // we do a little trolling
     for (u64 child : get_children(inst)) {
         if (get_name(child) == name)
             return child;
