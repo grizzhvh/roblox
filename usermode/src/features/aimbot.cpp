@@ -58,12 +58,17 @@ vec2 c_aimbot::get_target(const vec2& cursor) {
         local_team = g_roblox->read_ptr(g_roblox->local_player + c_offsets::Player_Team);
 
     if (g_vars->aimbot.preserve_target && locked_player) {
-        if (is_valid_target(locked_player, local_team)) {
+        if (!is_valid_target(locked_player, local_team)) {
+            locked_player = 0;
+        } else {
             vec2 screen = get_head_screen(locked_player);
-            if (screen.x != 0.f || screen.y != 0.f)
-                return screen;
+            if (screen.x != 0.f || screen.y != 0.f) {
+                float dx = screen.x - cursor.x;
+                float dy = screen.y - cursor.y;
+                    return screen;
+            }
+            locked_player = 0;
         }
-        locked_player = 0;
     }
 
     float fov_px = g_vars->aimbot.fov * 0.5f;
