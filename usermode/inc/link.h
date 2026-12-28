@@ -143,6 +143,7 @@ public:
         float smooth        = 5.f;
         bool draw_fov       = true;
         bool team_check     = true;
+        bool preserve_target = true;
         keybind key         = { VK_RBUTTON };
     } aimbot;
 

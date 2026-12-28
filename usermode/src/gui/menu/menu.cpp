@@ -63,6 +63,7 @@ void c_menu::render()
                 ImGui::SliderFloat("smooth", &g_vars->aimbot.smooth, 1.f, 20.f);
                 ImGui::Checkbox("draw fov", &g_vars->aimbot.draw_fov);
                 ImGui::Checkbox("team check", &g_vars->aimbot.team_check);
+                ImGui::Checkbox("preserve target", &g_vars->aimbot.preserve_target);
             }
 
             ImGui::EndTabItem();
