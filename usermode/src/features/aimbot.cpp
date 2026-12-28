@@ -2,15 +2,13 @@
 #include <imgui/imgui.h>
 #include <cmath>
 
-static u64 locked_player = 0;
-
-static vec2 get_cursor() {
+vec2 c_aimbot::get_cursor() {
     POINT p;
     GetCursorPos(&p);
     return { (float)p.x, (float)p.y };
 }
 
-static bool is_valid_target(u64 player, u64 local_team) {
+bool c_aimbot::is_valid_target(u64 player, u64 local_team) {
     if (!player || player == g_roblox->local_player)
         return false;
 
@@ -33,7 +31,7 @@ static bool is_valid_target(u64 player, u64 local_team) {
     return true;
 }
 
-static vec2 get_head_screen(u64 player) {
+vec2 c_aimbot::get_head_screen(u64 player) {
     u64 character = g_roblox->read_ptr(player + c_offsets::Player_ModelInstance);
     if (!character) return {};
 
@@ -51,7 +49,7 @@ static vec2 get_head_screen(u64 player) {
     return screen;
 }
 
-static vec2 get_target(const vec2& cursor) {
+vec2 c_aimbot::get_target(const vec2& cursor) {
     if (!g_roblox->players || !g_roblox->local_player)
         return {};
 
@@ -100,7 +98,7 @@ static vec2 get_target(const vec2& cursor) {
     return best_pos;
 }
 
-void aimbot::render() {
+void c_aimbot::render() {
     if (!g_vars->aimbot.enabled || !g_vars->aimbot.draw_fov)
         return;
 
@@ -113,7 +111,7 @@ void aimbot::render() {
     g_draw_add->circle(draw, (int)cur.x, (int)cur.y, radius, true, ImColor(255, 255, 255, 80));
 }
 
-void aimbot::run() {
+void c_aimbot::run() {
     if (!g_vars->aimbot.enabled)
         return;
 

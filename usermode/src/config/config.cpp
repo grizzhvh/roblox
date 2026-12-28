@@ -47,6 +47,7 @@ bool config::save(const std::string& name) {
     auto& c = *g_vars;
     json j;
 
+    // this is a little retarded
     j["menu"]["optimized_rendering"] = c.menu.optimized_rendering;
 
     j["esp"]["enabled"]    = c.esp.players.enabled;
@@ -77,11 +78,12 @@ bool config::save(const std::string& name) {
     std::string path = get_dir() + "\\" + name + ".json";
     std::string tmp = path + ".tmp";
 
-    {
-        std::ofstream f(tmp);
-        if (!f.is_open()) return false;
-        f << j.dump(4);
-    }
+    std::ofstream f(tmp);
+
+    if (!f.is_open()) 
+        return false;
+
+    f << j.dump(4);
 
     std::error_code ec;
     fs::remove(path, ec);

@@ -1,6 +1,7 @@
 #include "menu.h"
 #include "../../config/config.h"
 
+// this owrks like shit
 static void keybind_button(const char* label, keybind& kb) {
     static int wait_frames = 0;
 

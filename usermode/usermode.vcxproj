@@ -155,7 +155,7 @@
     <ClCompile Include="inc\link.cpp" />
     <ClCompile Include="src\directx\directx.cpp" />
     <ClCompile Include="src\gui\menu\menu.cpp" />
-    <ClCompile Include="src\roblox\sdk.cpp" />
+    <ClCompile Include="inc\roblox\sdk.cpp" />
     <ClCompile Include="src\config\config.cpp" />
     <ClCompile Include="src\features\aimbot.cpp" />
     <ClCompile Include="src\features\esp.cpp" />

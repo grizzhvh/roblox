@@ -13,10 +13,6 @@
 #include "features/esp.h"
 #include "features/aimbot.h"
 
-static void pause() {
-    std::printf("\npress any key to exit...");
-    std::getchar();
-}
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     g_console->spawn("roblox external");
@@ -25,7 +21,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     while (!memory::g_process->connect(L"RobloxPlayerBeta.exe")) {
         if (GetAsyncKeyState(VK_END) & 1) {
-            pause();
+            c_ctx::pause();
             return 0;
         }
         std::this_thread::sleep_for(std::chrono::seconds(2));
@@ -36,7 +32,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     if (!driver::g_driver->open()) {
         g_console->print(icon_type::CON_ERROR, "driver open failed (err=%lu)", GetLastError());
-        pause();
+        c_ctx::pause();
         return 1;
     }
     g_console->print(icon_type::CON_OK, "driver connected.");
@@ -44,7 +40,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     u64 roblox_base = memory::g_process->get_module_base(L"RobloxPlayerBeta.exe");
     if (!roblox_base) {
         g_console->print(icon_type::CON_ERROR, "get_module_base failed (err=%lu)", GetLastError());
-        pause();
+        c_ctx::pause();
         return 1;
     }
     g_console->print(icon_type::CON_OK, "roblox base: 0x%llx", roblox_base);
@@ -55,7 +51,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     else {
         g_console->print(icon_type::CON_ERROR, "driver read failed (got 0x%04x, err=%lu)", mz, GetLastError());
-        pause();
+        c_ctx::pause();
         return 1;
     }
 
@@ -65,13 +61,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     if (!directx::create()) {
         g_console->print(icon_type::CON_ERROR, "directx::create failed");
-        pause();
+        c_ctx::pause();
         return 1;
     }
 
     if (std::filesystem::exists(config::get_dir() + "\\default.json")) {
         config::load("default");
-        g_console->print(icon_type::CON_OK, "loaded default config");
+        //g_console->print(icon_type::CON_OK, "loaded default config");
     }
 
     g_console->print(icon_type::CON_OK, "initialized.");
@@ -86,6 +82,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         directx::begin_frame();
 
         HWND fg = GetForegroundWindow();
+
+        // this will work like shit lol
         bool roblox_focused = false;
         if (fg) {
             wchar_t title[64]{};
@@ -94,9 +92,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         }
 
         if (roblox_focused) {
-            esp::render();
-            aimbot::render();
-            aimbot::run();
+            f::esp.render();
+            f::aimbot.render();
+            f::aimbot.run();
             g_roblox->apply_movement_settings();
         }
         if (ctx->menu_open)

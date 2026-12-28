@@ -3,12 +3,12 @@
 #include <format>
 #include <cmath>
 
-static ImColor health_color(float health, float max_health) {
+ImColor c_esp::health_color(float health, float max_health) {
     float ratio = (max_health > 0.f) ? std::clamp(health / max_health, 0.f, 1.f) : 1.f;
     return ImColor(1.f - ratio, ratio, 0.f, 1.f);
 }
 
-void esp::render() {
+void c_esp::render() {
     if (!g_vars->esp.players.enabled)
         return;
 
@@ -55,6 +55,8 @@ void esp::render() {
         vec3 feet_pos = pos;
         feet_pos.y -= 3.5f;
 
+        // the w2s looks like shit for some reason
+        //w ho cares 
         vec2 screen_head{}, screen_feet{};
         if (!g_roblox->world_to_screen(head_pos, screen_head))
             continue;

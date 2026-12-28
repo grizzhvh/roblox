@@ -15,7 +15,8 @@ public:
     int screen_height = 0;
 
     bool get_render_state();
-    void set_render_state(bool state);
+
+    static void pause();
 
 private:
     bool do_optimized_render = false;
