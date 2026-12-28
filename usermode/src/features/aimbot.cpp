@@ -65,7 +65,6 @@ vec2 c_aimbot::get_target(const vec2& cursor) {
             if (screen.x != 0.f || screen.y != 0.f) {
                 float dx = screen.x - cursor.x;
                 float dy = screen.y - cursor.y;
-                if (std::sqrtf(dx * dx + dy * dy) < g_vars->aimbot.fov)
                     return screen;
             }
             locked_player = 0;
