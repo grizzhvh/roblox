@@ -48,6 +48,7 @@ public:
     u64  get_camera();
 
     vec3  get_position(u64 part);
+    cframe get_cframe(u64 part);
     float get_health();
     float get_max_health();
     float get_walkspeed();

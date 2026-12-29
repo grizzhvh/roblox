@@ -110,6 +110,15 @@ vec3 c_roblox::get_position(u64 part) {
     return pos;
 }
 
+cframe c_roblox::get_cframe(u64 part) {
+    cframe cf{};
+    if (!part) return cf;
+    u64 prim = read_ptr(part + c_offsets::BP_Primitive);
+    if (!prim) return cf;
+    read(prim + c_offsets::Prim_Rotation, cf);
+    return cf;
+}
+
 float c_roblox::get_health() {
     u64 hum = get_humanoid();
     if (!hum) return 0.f;

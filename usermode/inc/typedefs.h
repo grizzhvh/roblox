@@ -34,6 +34,14 @@ using vec2 = glm::vec2;
 using vec3 = glm::vec3;
 using vec4 = glm::vec4;
 
+struct cframe {
+    float data[12];
+    vec3 right()    const { return { data[0], data[3], data[6] }; }
+    vec3 up()       const { return { data[1], data[4], data[7] }; }
+    vec3 look()     const { return { data[2], data[5], data[8] }; }
+    vec3 position() const { return { data[9], data[10], data[11] }; }
+};
+
 using QWORD = std::uint64_t;
 
 #define singleton(name, target_class) \
