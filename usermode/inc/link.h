@@ -25,8 +25,8 @@ private:
 class c_offsets
 {
 public:
-    static constexpr uptr TaskScheduler        = 0x939d898;
-    static constexpr uptr FakeDataModel        = 0x940e190;
+    static constexpr uptr TaskScheduler        = 0x939fa88;
+    static constexpr uptr FakeDataModel        = 0x93ecdf0;
 
     static constexpr uptr TS_JobStart           = 0xc8;
     static constexpr uptr TS_JobEnd             = 0xd0;
@@ -36,13 +36,13 @@ public:
     static constexpr uptr RJ_FakeDataModel      = 0x38;
     static constexpr uptr RJ_RealDataModel      = 0x1f0;
 
-    static constexpr uptr FDM_RealDataModel     = 0x1f8;
+    static constexpr uptr FDM_RealDataModel     = 0x1f0;
 
     static constexpr uptr DM_PlaceId            = 0x1a8;
     static constexpr uptr DM_GameId             = 0x1a0;
     static constexpr uptr DM_CreatorId          = 0x198;
     static constexpr uptr DM_Workspace          = 0x168;
-    static constexpr uptr DM_ScriptContext       = 0x450;
+    static constexpr uptr DM_ScriptContext       = 0x470;
 
     static constexpr uptr Inst_Parent           = 0x60;
     static constexpr uptr Inst_ChildrenStart    = 0x70;
@@ -89,7 +89,7 @@ public:
     static constexpr uptr WS_DistributedGameTime= 0x4f0;
     static constexpr uptr WS_World              = 0x430;
 
-    static constexpr uptr VE_Pointer            = 0x8e87778;
+    static constexpr uptr VE_Pointer            = 0x8e898f8;
     static constexpr uptr VE_ViewMatrix         = 0x1b0;
 
     static constexpr uptr Misc_Value            = 0xa0;

@@ -73,6 +73,27 @@ u64 c_roblox::find_child(u64 inst, const std::string& name) {
 }
 
 u64 c_roblox::get_datamodel() {
+    u64 ts = read_ptr(base + c_offsets::TaskScheduler);
+    if (!ts) return 0;
+
+    u64 job_start = read_ptr(ts + c_offsets::TS_JobStart);
+    u64 job_end = read_ptr(ts + c_offsets::TS_JobEnd);
+    if (!job_start || !job_end || job_end <= job_start) return 0;
+
+    u64 count = (job_end - job_start) / 8;
+    if (count > 300) count = 300;
+
+    for (u64 i = 0; i < count; i++) {
+        u64 job = read_ptr(job_start + i * 8);
+        if (!job) continue;
+        std::string name = read_roblox_string(job + c_offsets::TS_JobName);
+        if (name == "RenderJob") {
+            u64 fdm = read_ptr(job + c_offsets::RJ_FakeDataModel);
+            if (!fdm) break;
+            return read_ptr(fdm + c_offsets::FDM_RealDataModel);
+        }
+    }
+
     u64 fdm = read_ptr(base + c_offsets::FakeDataModel);
     if (!fdm) return 0;
     return read_ptr(fdm + c_offsets::FDM_RealDataModel);
